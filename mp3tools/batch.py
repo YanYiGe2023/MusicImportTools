@@ -11,13 +11,12 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Callable
 
-from .config import Settings
+from .config import AUDIO_EXTS, Settings
 from .errors import ToolError
 from .media import (
     SUBPROCESS_FLAGS,
     audio_codec_args,
     build_filter,
-    find_binary,
     probe_audio,
     resolve_tools,
 )
@@ -91,7 +90,7 @@ class JobConfig:
     bitrate: str = "auto"
     overwrite: bool = False
     rename: bool = False
-    exts: tuple[str, ...] = (".mp3",)
+    exts: tuple[str, ...] = AUDIO_EXTS
 
 
 @dataclass
@@ -126,10 +125,10 @@ def _encode(
     cmd += ["-map", "0:a"]
     if with_cover:
         cmd += ["-map", "0:v?", "-c:v", "copy"]
+    cmd += ["-map_metadata", "0", "-id3v2_version", "3"]
+    if filter_expr:
+        cmd += ["-af", filter_expr]
     cmd += [
-        "-map_metadata", "0",
-        "-id3v2_version", "3",
-        "-af", filter_expr,
         *audio_args,
         "-progress", "pipe:1",
         "-nostats",
@@ -276,15 +275,9 @@ def run_batch(
             "重命名只作用于输出文件，原文件不会被改动。"
         )
 
-    if rename_only:
-        ffmpeg = ""
-        ffprobe = find_binary("ffprobe")
-        if cfg.rename and not ffprobe:
-            raise ToolError("按标签重命名需要 ffprobe，请确认 ffmpeg 安装完整。")
-    else:
-        ffmpeg, ffprobe = resolve_tools()
-        if cfg.rename and not ffprobe:
-            raise ToolError("按标签重命名需要 ffprobe，请确认 ffmpeg 安装完整。")
+    ffmpeg, ffprobe = resolve_tools()
+    if cfg.rename and not ffprobe:
+        raise ToolError("按标签重命名需要 ffprobe，请确认 ffmpeg 安装完整。")
 
     translator: Translator | None = None
     if cfg.rename:
@@ -308,7 +301,7 @@ def run_batch(
     excludes = output_excludes(target, out_dir)
     files = collect_files(target, cfg.recursive, cfg.exts, excludes)
     if not files:
-        raise ToolError("没有找到可处理的 MP3 文件。")
+        raise ToolError("没有找到可处理的音频文件（支持 mp3、wav、flac、m4a 等）。")
 
     filter_expr = None if rename_only else build_filter(cfg.db, cfg.percent)
     total = len(files)
@@ -346,6 +339,11 @@ def run_batch(
         emit("file_done", index=index, total=total, status="skip")
 
     for index, src in enumerate(files, start=1):
+        is_mp3 = src.suffix.lower() == ".mp3"
+        if out_dir is None and not is_mp3:
+            skip(index, src, src, "非 mp3 文件无法原地覆盖，请改用输出文件夹")
+            continue
+
         new_name: str | None = None
         if cfg.rename:
             def _note(kind: str, field_name: str, source_text: str, result: str,
@@ -365,10 +363,13 @@ def run_batch(
             if stem:
                 new_name = stem + ".mp3"
 
+        # 非 mp3 一律转成 mp3 再输出
+        default_base = src.name if is_mp3 else src.with_suffix(".mp3").name
+        base = new_name or default_base
+
         if rename_only:
-            # 只重命名：复制到输出目录，原文件保持不动
+            # 只重命名：mp3 直接复制；其它格式转成 mp3（不降音量）
             assert out_dir is not None  # rename 模式已要求输出目录
-            base = new_name or src.name
             if target.is_dir():
                 dst = out_dir / src.parent.relative_to(target) / base
             else:
@@ -380,10 +381,9 @@ def run_batch(
                 skip(index, src, dst, "与本次其它文件重名")
                 continue
             planned.add(dst)
-            tasks.append((index, src, dst, "copy"))
+            tasks.append((index, src, dst, "copy" if is_mp3 else "encode"))
             continue
 
-        base = new_name or src.name
         if out_dir is None:
             dst = src.parent / base
         elif target.is_dir():

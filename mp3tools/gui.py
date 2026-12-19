@@ -74,7 +74,8 @@ class VolumeToolApp(tk.Tk):
         ttk.Button(box_in, text="选择文件…", command=self._pick_file, width=11).grid(row=0, column=1, padx=2)
         ttk.Button(box_in, text="选择文件夹…", command=self._pick_folder, width=12).grid(row=0, column=2, padx=(2, 0))
         ttk.Label(
-            box_in, text="支持单个 MP3 文件，或整个文件夹（默认包含子文件夹）。",
+            box_in,
+            text="支持 mp3、wav、flac、m4a 等常见音频；非 mp3 会先转成 mp3。",
             foreground="#666666",
         ).grid(row=1, column=0, columnspan=3, sticky="w", pady=(6, 0))
 
@@ -237,14 +238,18 @@ class VolumeToolApp(tk.Tk):
     # ---------- 选择 ----------
     def _pick_file(self) -> None:
         path = filedialog.askopenfilename(
-            title="选择 MP3 文件",
-            filetypes=[("MP3 音频", "*.mp3"), ("所有文件", "*.*")],
+            title="选择音频文件",
+            filetypes=[
+                ("音频文件", "*.mp3 *.wav *.flac *.m4a *.m4b *.aac *.ogg *.opus *.wma *.ape *.aiff *.aif"),
+                ("MP3", "*.mp3"),
+                ("所有文件", "*.*"),
+            ],
         )
         if path:
             self.input_var.set(path)
 
     def _pick_folder(self) -> None:
-        path = filedialog.askdirectory(title="选择包含 MP3 的文件夹")
+        path = filedialog.askdirectory(title="选择包含音频的文件夹")
         if path:
             self.input_var.set(path)
 
@@ -278,7 +283,7 @@ class VolumeToolApp(tk.Tk):
     def _build_config(self) -> JobConfig:
         raw = self.input_var.get().strip().strip('"')
         if not raw:
-            raise ToolError("请先选择 MP3 文件或文件夹。")
+            raise ToolError("请先选择音频文件或文件夹。")
         target = Path(raw)
         if not target.exists():
             raise ToolError(f"路径不存在：{target}")

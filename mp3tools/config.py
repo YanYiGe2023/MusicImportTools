@@ -8,7 +8,7 @@ from dataclasses import asdict, dataclass, fields
 from pathlib import Path
 
 APP_NAME = "MP3 批量处理工具"
-APP_VERSION = "1.3"
+APP_VERSION = "1.4"
 APP_DIR = Path(__file__).resolve().parent.parent
 
 SETTINGS_FILENAME = "settings.json"
@@ -27,6 +27,12 @@ NAME_FORMATS = {
     "title": "仅歌曲名",
 }
 ILLEGAL_CHOICES = {"space": "替换为空格", "underscore": "替换为下划线", "remove": "直接删除"}
+
+# 支持的输入格式；非 mp3 会先转成 mp3 再处理
+AUDIO_EXTS = (
+    ".mp3", ".wav", ".flac", ".m4a", ".m4b", ".aac",
+    ".ogg", ".oga", ".opus", ".wma", ".ape", ".aiff", ".aif",
+)
 
 
 @dataclass

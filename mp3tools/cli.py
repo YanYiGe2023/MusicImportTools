@@ -54,7 +54,7 @@ def build_parser() -> argparse.ArgumentParser:
             "  python volume_tool.py            # 打开图形界面\n"
         ),
     )
-    p.add_argument("input", nargs="?", help="MP3 文件或文件夹")
+    p.add_argument("input", nargs="?", help="音频文件或文件夹（mp3/wav/flac/m4a 等）")
     amount = p.add_mutually_exclusive_group()
     amount.add_argument("-v", "--db", type=float, metavar="N", help="降低 N 分贝（常用 3~12）")
     amount.add_argument("-p", "--percent", type=float, metavar="N",
@@ -214,10 +214,9 @@ def main(argv: list[str] | None = None) -> int:
                     except TranslateError as exc:
                         print(f"  {f.name}（翻译失败：{exc}）")
                         continue
-                    if stem:
-                        print(f"  {f.name} → {stem}.mp3")
-                    else:
-                        print(f"  {f.name}（无标题标签，按原名复制）")
+                    target_name = (stem or f.stem) + ".mp3"
+                    note = "" if f.suffix.lower() == ".mp3" else "（先转 mp3）"
+                    print(f"  {f.name} → {target_name}{note}")
                 else:
                     print(f"  {f}")
             if translator is not None:
